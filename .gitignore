@@ -1,0 +1,63 @@
+# --- Python 环境与缓存 ---
+.venv/
+env/
+venv/
+ENV/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+.coverage
+htmlcov/
+
+# --- macOS 系统文件 (非常重要) ---
+.DS_Store
+.AppleDouble
+.LSOverride
+**/._*
+
+# --- 敏感信息 (绝对不能上传 GitHub) ---
+.env
+*.key
+*.pem
+# 如果你有本地的 token 缓存文件也可以加在这里
+
+# --- 数据库文件 ---
+*.db
+*.db-journal
+*.sqlite3
+# 忽略 data/db 目录下的所有内容
+data/db/*
+
+# --- 项目生成的数据文件 (防止大文件撑爆仓库) ---
+# 忽略拍摄的照片
+data/pictures/*.jpeg
+data/pictures/*.jpg
+data/pictures/*.png
+
+# 忽略对话生成的语音
+data/voices/*.mp3
+data/voices/*.wav
+
+# 忽略用于训练的原始语音
+data/training_voice/*.wav
+data/training_voice/*.mp3
+
+# 忽略上传的知识库文档
+data/knowledge/*
+
+# --- 允许保留文件夹结构 (可选) ---
+# 如果你希望在 GitHub 上看到这些文件夹，但内容为空
+# 你可以在每个文件夹下放一个空的 .gitkeep 文件
+# 然后取消下面几行的注释
+# !data/db/.gitkeep
+# !data/pictures/.gitkeep
+# !data/voices/.gitkeep
+# !data/training_voice/.gitkeep
+
+# --- IDE 配置 (可选) ---
+.vscode/
+.idea/
+*.swp
+*.swo
