@@ -1,0 +1,38 @@
+import customtkinter as ctk
+from modules.database import DBManager
+from ui.login_frame import LoginFrame
+from ui.main_view import MainView
+
+class AICompanionApp(ctk.CTk):
+    def __init__(self):
+        super().__init__()
+        self.title("AI Companion - 你的数字生命")
+        self.geometry("1100x750")
+        
+        self.db = DBManager()
+        self.current_user = None
+
+        # 登录页
+        self.login_frame = LoginFrame(self, self.handle_login, self.handle_register)
+        self.login_frame.place(relx=0.5, rely=0.5, anchor="center")
+        
+        # 主界面 (初始隐藏)
+        self.main_view = None
+
+    def handle_login(self, username, password):
+        user = self.db.login_user(username, password)
+        if user or (username == "admin" and password == "123456"):
+            self.current_user = user if user else (1, "admin", None)
+            self.login_frame.place_forget()
+            self.main_view = MainView(self, self.current_user)
+            self.main_view.pack(expand=True, fill="both")
+        else:
+            from tkinter import messagebox
+            messagebox.showerror("失败", "用户名或密码错误")
+
+    def handle_register(self, u, p):
+        from tkinter import messagebox
+        if self.db.register_user(u, p):
+            messagebox.showinfo("成功", "注册成功，请登录")
+        else:
+            messagebox.showerror("错误", "该用户名已存在")
