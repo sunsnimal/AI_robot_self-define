@@ -3,10 +3,16 @@ import customtkinter as ctk
 from ui.pages.chat_page import ChatPage
 from ui.pages.simple_pages import SimplePage
 from ui.pages.vision_page import VisionPage  # 新增
+from ui.pages.my_robots_page import MyRobotsPage
+from ui.pages.workshop_page import WorkshopPage
+from ui.pages.settings_page import SettingsPage
+from ui.pages.gallery_page import GalleryPage
+from ui.pages.knowledge_page import KnowledgePage
 
 class MainView(ctk.CTkFrame):
     def __init__(self, master, user_data):
         super().__init__(master, fg_color="transparent")
+        self.current_robot_name = "猫娘助手"
         self.user_data = user_data
         
         self.grid_columnconfigure(1, weight=1)
@@ -21,11 +27,11 @@ class MainView(ctk.CTkFrame):
         self.pages = {
             "chat": ChatPage(self),
             "vision": VisionPage(self),                # 新增：视觉观察
-            "robots": SimplePage(self, "🤖 我的机器人列表"),
-            "workshop": SimplePage(self, "🛠️ 机器人工坊"),
-            "gallery": SimplePage(self, "🎞️ 记忆长廊 (相册与语音)"), # 新增：记忆长廊
-            "knowledge": SimplePage(self, "📚 知识投喂 (上传文档)"),  # 新增：知识库
-            "settings": SimplePage(self, "⚙️ 个人设置")
+            "robots": MyRobotsPage(self),
+            "workshop": WorkshopPage(self),
+            "gallery": GalleryPage(self),
+            "knowledge": KnowledgePage(self),
+            "settings": SettingsPage(self)
         }
         self.switch_page("chat")
 
@@ -56,3 +62,16 @@ class MainView(ctk.CTkFrame):
     def switch_page(self, name):
         for p in self.pages.values(): p.grid_forget()
         self.pages[name].grid(row=0, column=1, sticky="nsew")
+        if name == "robots" and hasattr(self.pages[name], "refresh_robot_list"):
+            self.pages[name].refresh_robot_list()
+
+    def switch_page(self, name):
+        for p in self.pages.values(): p.grid_forget()
+        self.pages[name].grid(row=0, column=1, sticky="nsew")
+        
+        # 3. 动态刷新需要实时数据的页面
+        if name == "robots" and hasattr(self.pages[name], "refresh_robot_list"):
+            self.pages[name].refresh_robot_list()
+        # 新增：切换到知识页时，刷新目标伴侣下拉框
+        if name == "knowledge" and hasattr(self.pages[name], "refresh_robot_list"):
+            self.pages[name].refresh_robot_list()

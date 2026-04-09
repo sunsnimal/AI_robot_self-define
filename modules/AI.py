@@ -1,97 +1,83 @@
+# modules/AI.py
 import warnings
-# 1. 屏蔽 Pydantic 兼容性警告
-warnings.filterwarnings("ignore", category=UserWarning)
-
 import os
 import base64
 from volcenginesdkarkruntime import Ark
+from modules.database import DBManager # 引入数据库模块
 
-# 获取项目根目录
-CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
-PROJECT_ROOT = os.path.dirname(CURRENT_DIR)
+warnings.filterwarnings("ignore", category=UserWarning)
 
-def encode_image(image_path):
-    """将本地图片转换为 Base64 编码字符串"""
-    with open(image_path, "rb") as image_file:
-        return base64.b64encode(image_file.read()).decode('utf-8')
-
-def analyze_image(image_filename, user_prompt=None):
-    """
-    核心调用函数：识图并返回 AI 描述
-    :param image_filename: 图片文件名 (默认从 data/pictures 目录读取)
-    :param user_prompt: 自定义提示词，如果不传则使用默认大吃货人设
-    """
-    # 2. 从环境变量读取秘钥
-    api_key = os.getenv('ARK_API_KEY')
-    if not api_key:
-        return "错误：未找到环境变量 ARK_API_KEY"
-
-    # 3. 构造默认提示词
-    if user_prompt is None:
-        user_prompt = "你看到了什么（假设你是一个大吃货，以对话的口吻，字数控制在50字以内）"
-
-    # 4. 定位图片绝对路径 (基于新的工程结构：data/pictures)
-    image_path = os.path.join(PROJECT_ROOT, "data", "pictures", image_filename)
-
-    if not os.path.exists(image_path):
-        return f"错误：找不到图片文件 {image_path}"
-
-    try:
-        # 5. 初始化 AI 客户端
-        client = Ark(
-            base_url='https://ark.cn-beijing.volces.com/api/v3',
-            api_key=api_key,
-        )
-
-        base64_image = encode_image(image_path)
-
-        # 6. 发起请求
-        response = client.responses.create(
-            model="doubao-seed-2-0-lite-260215",
-            input=[
-                {
-                    "role": "user",
-                    "content": [
-                        {
-                            "type": "input_image",
-                            "image_url": f"data:image/jpeg;base64,{base64_image}"
-                        },
-                        {
-                            "type": "input_text",
-                            "text": user_prompt
-                        },
-                    ],
-                }
-            ]
-        )
-
-        # 7. 提取回答文本 (逻辑健壮性优化)
-        for item in response.output:
-            if item.type == 'message':
-                return item.content[0].text
+class AIProvider:
+    def __init__(self, api_key=None, model_name="doubao-seed-2-0-lite-260215"):
+        self.api_key = api_key or os.getenv('ARK_API_KEY')
+        self.model_name = model_name
         
-        return "AI 没有生成任何有效回复"
+        if not self.api_key:
+            raise ValueError("错误：未找到 API Key。")
+            
+        self.client = Ark(
+            base_url='https://ark.cn-beijing.volces.com/api/v3',
+            api_key=self.api_key,
+        )
+        
+        # 链接数据库
+        self.db = DBManager()
 
-    except Exception as e:
-        return f"接口调用异常: {str(e)}"
+    # --- 原有接口保持不变 ---
+    def _encode_image(self, image_path):
+        if not os.path.exists(image_path):
+            raise FileNotFoundError(f"找不到图片文件: {image_path}")
+        with open(image_path, "rb") as image_file:
+            return base64.b64encode(image_file.read()).decode('utf-8')
 
-# --- 下面是测试部分：只有直接运行此脚本时才会执行 ---
-if __name__ == "__main__":
-    import argparse
-    from dotenv import load_dotenv
-    
-    # 加载 .env 秘钥
-    load_dotenv(os.path.join(PROJECT_ROOT, ".env"))
+    def chat(self, user_input, system_prompt="你是一个贴心的数字伴侣"):
+        try:
+            response = self.client.chat.completions.create(
+                model=self.model_name,
+                messages=[
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": user_input},
+                ],
+            )
+            return response.choices[0].message.content
+        except Exception as e:
+            return f"文本对话异常: {str(e)}"
 
-    parser = argparse.ArgumentParser(description="AI 识图模块独立测试")
-    parser.add_argument("--image", type=str, default="1.jpg", help="data/pictures 目录下的图片名")
-    parser.add_argument("--text", type=str, help="自定义提示词")
-    
-    args = parser.parse_args()
+    def analyze_image(self, image_path, user_prompt="你看到了什么？"):
+        """接口保持不变，供 VisionPage 调用"""
+        try:
+            base64_image = self._encode_image(image_path)
+            response = self.client.responses.create(
+                model=self.model_name,
+                input=[
+                    {
+                        "role": "user",
+                        "content": [
+                            {"type": "input_image", "image_url": f"data:image/jpeg;base64,{base64_image}"},
+                            {"type": "input_text", "text": user_prompt},
+                        ],
+                    }
+                ]
+            )
+            for item in response.output:
+                if item.type == 'message':
+                    return item.content[0].text
+            return "AI 没有生成任何有效回复"
+        except Exception as e:
+            return f"视觉识图异常: {str(e)}"
 
-    print(f"正在测试 AI 模块，图片: {args.image}...")
-    result = analyze_image(args.image, args.text)
-    print("-" * 30)
-    print("AI 回复内容如下：")
-    print(result)
-    print("-" * 30)
+    # --- “我的机器人” 模块所需的新方法 ---
+
+    def get_my_robots_data(self, user_id):
+        """获取机器人工坊里的所有机器人及其配置"""
+        return self.db.get_user_robots(user_id)
+
+    def load_robot_history(self, robot_id):
+        """加载历史对话记录"""
+        return self.db.get_chat_history(robot_id)
+
+    def record_interaction(self, user_id, robot_name, role, content):
+        """将 VisionPage 或 ChatPage 的互动存入数据库"""
+        robot = self.db.get_robot_by_name(user_id, robot_name)
+        if robot:
+            self.db.add_chat_log(user_id, robot['robot_id'], role, content)
